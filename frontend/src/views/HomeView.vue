@@ -52,7 +52,7 @@ interface CacheItem {
   timestamp: number
 }
 const dataCache = new Map<string, CacheItem>()
-const CACHE_EXPIRE_TIME = 60 * 60 * 1000 // 1小时缓存过期（T+1数据不频繁变化）
+const CACHE_EXPIRE_TIME = 10 * 60 * 1000 // 10分钟缓存过期（数据更新频率更高）
 
 const isInWatchlist = (ts_code: string) => watchlist.value.some((item) => item.ts_code === ts_code)
 
@@ -1071,6 +1071,19 @@ const selectStock = (code: string) => {
     loadChart()
   })
 } //这里后面可以添加generateAIReport()，让切换股票时也自动生成报告
+
+// ✨ 手动刷新：清除缓存，强制从服务器重新获取数据
+const refreshChart = () => {
+  if (!currentCode.value) return
+
+  // 清除当前股票的缓存
+  dataCache.delete(currentCode.value)
+  console.log('🔄 清除缓存，重新加载数据...')
+
+  // 重新加载图表
+  loadChart()
+}
+
 const formatPct = (pct: number | undefined | null) => {
   // 使用 == null 可以同时拦截 null 和 undefined
   if (pct == null) return '--%'
@@ -1163,7 +1176,12 @@ onMounted(async () => {
             </div>
 
             <div v-else class="chart-wrapper">
-              <div class="chart-info-bar">数据更新至 {{ latestDate }}</div>
+              <div class="chart-info-bar">
+                <span>数据更新至 {{ latestDate }}</span>
+                <button class="btn-refresh" @click="refreshChart" title="刷新数据">
+                  🔄 刷新
+                </button>
+              </div>
               <div ref="mainChartRef" class="main-chart-box"></div>
               <div class="scroll-container">
                 <div ref="subChartRef" class="sub-chart-box"></div>
@@ -1448,6 +1466,30 @@ $gap-size: 10px;
       flex-shrink: 0;
       font-size: 12px;
       color: #666;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      .btn-refresh {
+        background: #f5f7fa;
+        border: 1px solid #ddd;
+        color: #666;
+        padding: 4px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 0.2s;
+
+        &:hover {
+          background: #e6f7ff;
+          color: #1890ff;
+          border-color: #1890ff;
+        }
+
+        &:active {
+          transform: scale(0.95);
+        }
+      }
     }
 
     /* 主图：固定不滚动 (flex-shrink: 0) */
