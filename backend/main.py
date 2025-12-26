@@ -83,15 +83,83 @@ def sync_stock_list_job():
         print(f"❌ [股票列表] 同步失败: {e}")
 
 # ==========================================
-# 📈 核心任务：每日 16:00 全量同步股票数据1215新增
+# 📈 核心任务：首次启动拉取300天历史数据
+# ==========================================
+def sync_initial_300days_data():
+    """
+    首次启动时：拉取最近300天的全市场行情数据
+    """
+    from datetime import timedelta
+
+    # 1. 计算300天前的日期
+    start_date = (datetime.now() - timedelta(days=300)).strftime('%Y%m%d')
+    end_date = datetime.now().strftime('%Y%m%d')
+    print(f"📦 [初始化] 开始拉取最近300天行情数据 ({start_date} ~ {end_date})...")
+
+    try:
+        pro = ts.pro_api()
+
+        # 2. 逐日拉取数据（Tushare限制：每次只能拉一天的全市场数据）
+        current_date = datetime.strptime(start_date, '%Y%m%d')
+        end_date_obj = datetime.strptime(end_date, '%Y%m%d')
+        total_days = 0
+        success_days = 0
+
+        while current_date <= end_date_obj:
+            trade_date_str = current_date.strftime('%Y%m%d')
+            total_days += 1
+
+            try:
+                df = pro.daily(trade_date=trade_date_str)
+
+                if not df.empty:
+                    # 分批写入数据库
+                    batch_size = 500
+                    with Session(engine) as session:
+                        for i in range(0, len(df), batch_size):
+                            batch = df.iloc[i:i+batch_size]
+                            for _, row in batch.iterrows():
+                                daily = StockDaily(
+                                    ts_code=row['ts_code'],
+                                    trade_date=row['trade_date'],
+                                    open=row['open'],
+                                    high=row['high'],
+                                    low=row['low'],
+                                    close=row['close'],
+                                    pre_close=row['pre_close'],
+                                    change=row['change'],
+                                    pct_chg=row['pct_chg'],
+                                    vol=row['vol'],
+                                    amount=row['amount']
+                                )
+                                session.merge(daily)
+                            session.commit()
+
+                    success_days += 1
+                    print(f"  ✓ {trade_date_str}: {len(df)} 条数据")
+                else:
+                    print(f"  - {trade_date_str}: 无交易数据（休市）")
+
+            except Exception as e:
+                print(f"  ✗ {trade_date_str} 失败: {e}")
+
+            current_date += timedelta(days=1)
+
+        print(f"✅ [初始化] 完成！共处理 {total_days} 天，成功 {success_days} 天")
+
+    except Exception as e:
+        print(f"❌ [初始化] 失败: {e}")
+
+# ==========================================
+# 📈 定时任务：每日增量同步当天数据
 # ==========================================
 def sync_all_daily_data_job():
     """
-    定时任务：每天收盘后，拉取全市场当天的行情数据存入数据库
+    定时任务：每天收盘后，拉取全市场当天的行情数据存入数据库（增量更新）
     """
     # 1. 获取今天的日期，格式 YYYYMMDD
     today = datetime.now().strftime('%Y%m%d')
-    print(f"⏰ [全量同步] 开始尝试拉取 {today} 的全市场行情...")
+    print(f"⏰ [增量同步] 开始拉取 {today} 的全市场行情...")
 
     try:
         pro = ts.pro_api()
@@ -158,11 +226,11 @@ async def lifespan(app: FastAPI):
         if stock_count == 0:
             print("📦 首次启动：同步股票基础信息...")
             sync_stock_list_job()
-            print("📦 首次启动：同步当日全市场行情...")
-            sync_all_daily_data_job()
+            print("📦 首次启动：拉取最近300天行情数据...")
+            sync_initial_300days_data()
         elif daily_count == 0:
-            print("📦 检测到无行情数据，同步当日全市场行情...")
-            sync_all_daily_data_job()
+            print("📦 检测到无行情数据，拉取最近300天行情数据...")
+            sync_initial_300days_data()
         else:
             print(f"✅ 数据库检查完毕：{stock_count} 只股票，{daily_count} 条行情数据")
 
@@ -171,18 +239,19 @@ async def lifespan(app: FastAPI):
     # 设置每天凌晨 01:00 执行一次（UTC+8 = 北京时间 09:00）
     # 修正为 UTC 17:00 = 北京时间 01:00
     scheduler.add_job(sync_stock_list_job, CronTrigger(hour=17, minute=0))
-    # ✨ 任务 2: 每天下午 16:00 更新全市场行情
+    # ✨ 任务 2: 每天下午 15:00-17:00，每10分钟更新全市场行情（增量）
     # day_of_week='mon-fri' : 仅周一到周五执行
-    # hour=8, minute=0      : UTC 08:00 = 北京时间 16:00（修正时区）
+    # hour='7-9'            : UTC 07:00-09:00 = 北京时间 15:00-17:00
+    # minute='*/10'         : 每10分钟执行一次
     scheduler.add_job(
         sync_all_daily_data_job,
-        CronTrigger(day_of_week='mon-fri', hour=8, minute=0)
+        CronTrigger(day_of_week='mon-fri', hour='7-9', minute='*/10')
     )
 
     scheduler.start()
     print("⏰ 定时任务已启动:")
     print("   1. [北京时间 01:00] 更新股票列表")
-    print("   2. [北京时间 16:00] 更新全市场行情 (周一至周五)")
+    print("   2. [北京时间 15:00-17:00 每10分钟] 增量更新全市场行情 (周一至周五)")
     print("   注: 服务器使用 UTC 时区，已自动转换")
 
     yield # 服务运行中...
@@ -266,10 +335,13 @@ def search_stock(q: str = Query(..., alias="q", description="股票代码或名�
 # ===========================
 @app.post("/sync/daily/{ts_code}")
 def sync_stock_daily(ts_code: str):
-    """从 Tushare 获取日线数据存入数据库"""
+    """从 Tushare 获取单只股票的日线数据（最近300天）"""
     try:
-        # 拉取最近 3 年数据，保证 MA60/MA120 等长周期指标能算出
-        df = ts.pro_bar(ts_code=ts_code, adj='qfq', start_date='20220101', api=pro)
+        from datetime import timedelta
+
+        # 拉取最近 300 天数据（前复权）
+        start_date = (datetime.now() - timedelta(days=300)).strftime('%Y%m%d')
+        df = ts.pro_bar(ts_code=ts_code, adj='qfq', start_date=start_date, api=pro)
         
         if df is None or df.empty:
             raise HTTPException(404, "Tushare 未返回数据，请检查代码或权限")
