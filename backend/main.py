@@ -1,7 +1,7 @@
 import os
 import json # ✨ 必须加入，使用来缓存评分结果和AI报告
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from contextlib import asynccontextmanager # ✨ 新增导入
 from apscheduler.schedulers.asyncio import AsyncIOScheduler # ✨ 引入调度器
@@ -16,10 +16,8 @@ from database import engine
 
 # 引入模块
 from models import StockDaily, StockBasic, AIReportCache # ✨ 引入 AIReportCache 模型
-from analysis_engine import TechnicalAnalysisEngine 
+from analysis_engine import TechnicalAnalysisEngine
 from technical_scorer import TechnicalScorer # ✨ 引入评分器
-
-from datetime import datetime
 
 # ===========================
 # 1. 基础配置
@@ -611,8 +609,8 @@ def generate_ai_report(ts_code: str):
             else:
                 print(f"⚠️ 缓存已存在，跳过写入: {ts_code} - {latest_date}")
             
-            # 在这里获取当前时间
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            # 在这里获取当前时间（北京时间 UTC+8）
+            now_str = (datetime.utcnow() + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
 
         # 6. 返回结果给前端
         return {

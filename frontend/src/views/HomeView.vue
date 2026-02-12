@@ -614,6 +614,7 @@ const loadChart = async () => {
           splitLine: { show: false },
           axisLabel: { show: false },
           axisTick: { show: false },
+          axisPointer: { label: { show: false } }, // ✨ K线图不显示时间标签
           gridIndex: 0,
         },
         {
@@ -624,6 +625,7 @@ const loadChart = async () => {
           axisLine: { onZero: false },
           splitLine: { show: false },
           axisLabel: { show: true },
+          axisPointer: { label: { show: true } }, // ✨ 成交量图显示时间标签
           gridIndex: 1,
         },
       ],
@@ -746,6 +748,7 @@ const loadChart = async () => {
           splitLine: { show: false },
           axisLabel: { show: false }, // 不显示日期
           axisTick: { show: false },
+          axisPointer: { label: { show: false } }, // ✨ 副图所有指标都不显示时间标签
           gridIndex: i,
         })),
       yAxis: Array(8)

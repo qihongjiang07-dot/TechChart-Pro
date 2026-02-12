@@ -515,3 +515,79 @@ SELECT COUNT(*) FROM aireportcache;
 ---
 
 > 这就是 TechChartPro 项目的完整总结！项目架构清晰、性能优异、部署简单，是一个成熟的技术分析工具。🎉
+
+##VS Code 远程 SSH 连接服务器有几种方式：
+
+  1️⃣ 通过命令行（最快）
+
+  # 方式1：直接连接并打开项目目录
+  code --remote ssh-remote+ivan@100.84.99.3 /home/ivan/projects/techchart-pro
+
+  # 方式2：只连接服务器（不指定目录）
+  code --remote ssh-remote+ivan@100.84.99.3
+
+  # 方式3：使用配置好的主机名（需要先配置 SSH config）
+  code --remote ssh-remote+spailab-ivan /home/ivan/projects/techchart-pro
+
+  2️⃣ 通过 VS Code GUI（推荐）
+
+  1. 打开 VS Code
+  2. 按 F1 或 Ctrl+Shift+P，输入 Remote-SSH: Connect to Host
+  3. 输入 SSH 连接：ivan@100.84.99.3
+  4. 选择平台：Linux
+  5. 连接成功后，打开文件夹：/home/ivan/projects/techchart-pro
+
+  3️⃣ 配置 SSH Config（一次配置，永久使用）
+
+  编辑 SSH 配置文件：
+  # Windows
+  code %USERPROFILE%\.ssh\config
+
+  # macOS/Linux
+  code ~/.ssh/config
+
+  添加配置：
+  Host spailab-ivan
+      HostName 100.84.99.3
+      User ivan
+      ForwardAgent yes
+      ServerAliveInterval 60
+
+  保存后使用：
+  - 命令行：code --remote ssh-remote+spailab-ivan ~/projects/techchart-pro
+  - VS Code GUI：选择 spailab-ivan 即可
+
+  4️⃣ 安装 Remote-SSH 插件
+
+  如果还没安装，在 VS Code 中：
+  1. 打开扩展市场（Ctrl+Shift+X）
+  2. 搜索 Remote - SSH
+  3. 安装 Microsoft 官方插件
+
+  5️⃣ 常用快捷方式
+
+  # 打开当前项目（在本地终端）
+  code --remote ssh-remote+ivan@100.84.99.3 ~/projects/techchart-pro
+
+  # 打开特定文件
+  code --remote ssh-remote+ivan@100.84.99.3 ~/projects/techchart-pro/backend/main.py
+
+  # 在已连接的窗口中打开文件夹
+  # （需要先连接到服务器，然后在远程终端执行）
+  code /home/ivan/projects/techchart-pro
+
+  💡 推荐工作流
+
+  首次连接：
+  1. 配置 ~/.ssh/config（上面的第3步）
+  2. VS Code 中 F1 → Remote-SSH: Connect to Host → 选择 spailab-ivan
+  3. 连接成功后，File → Open Folder → 选择项目目录
+
+  后续使用：
+  - VS Code 会记住最近的远程连接
+  - 直接从 "最近" 列表打开
+  - 或使用命令：code --remote ssh-remote+spailab-ivan ~/projects/techchart-pro
+
+  ---
+  针对你的服务器，最简单的命令是：
+  code --remote ssh-remote+ivan@100.84.99.3 /home/ivan/projects/techchart-pro

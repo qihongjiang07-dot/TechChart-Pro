@@ -1,6 +1,10 @@
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 from sqlmodel import Field, SQLModel
+
+# ✨ 时区工具函数：返回北京时间 (UTC+8)
+def get_beijing_time():
+    return datetime.utcnow() + timedelta(hours=8)
 
 # 1. K线数据表 (核心数据)
 class StockDaily(SQLModel, table=True):
@@ -38,4 +42,4 @@ class AIReportCache(SQLModel, table=True):
     report_date: str                 # 绑定行情日期 (例如 20251124)
     content: str                     # AI 生成的 Markdown 全文
     score_json: str                  # 评分结果 (存成 JSON 字符串)
-    created_at: datetime = Field(default_factory=datetime.now)
+    created_at: datetime = Field(default_factory=get_beijing_time)  # 使用北京时间 UTC+8
